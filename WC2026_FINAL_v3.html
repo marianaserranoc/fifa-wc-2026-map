@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>WC2026 Gate Congestion Map</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#060d1a;color:#e2e8f0;font-family:'Courier New',monospace;overflow:hidden;}
+
+/* Controls strip — fixed height, always visible */
+#controls{padding:7px 8px 4px;display:flex;flex-direction:column;gap:4px;background:#060d1a;}
+.eyebrow{font-size:8px;letter-spacing:.18em;color:#475569;text-transform:uppercase;}
+.live{background:#0f172a;border:1px solid #1e3a5f;color:#1e6fa4;padding:1px 5px;border-radius:3px;font-size:7px;margin-left:5px;}
+h1{font-family:'Georgia',serif;font-size:13px;font-weight:700;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ctrl-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center;}
+.lbl{font-size:7px;color:#334155;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;}
+.btn{padding:2px 7px;border-radius:3px;border:1px solid #1e2d45;background:transparent;color:#475569;font-size:8px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap;}
+.btn:hover{border-color:#334155;color:#94a3b8;}
+.s-azteca{--ac:#ef4444;}.s-akron{--ac:#10b981;}.s-bbva{--ac:#f59e0b;}
+.active-stad{border-color:var(--ac)!important;background:color-mix(in srgb,var(--ac) 10%,transparent)!important;color:var(--ac)!important;}
+.active-base{border-color:#ef4444!important;background:#ef444410!important;color:#ef4444!important;}
+.active-bal{border-color:#10b981!important;background:#10b98110!important;color:#10b981!important;}
+.active-high{border-color:#f59e0b!important;background:#f59e0b10!important;color:#f59e0b!important;}
+.active-side{border-color:#7dd3fc!important;background:#7dd3fc10!important;color:#7dd3fc!important;}
+.play-btn{border-color:#10b981!important;color:#10b981!important;}
+.play-btn.active-play{background:#10b98110!important;}
+.match-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:3px;border:1px solid #1e2d45;background:transparent;color:#475569;font-size:8px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap;}
+.stage{font-size:6px;padding:1px 3px;border-radius:2px;font-weight:900;}
+.stage-G{background:#1e3a5f;color:#38bdf8;}.stage-K{background:#2d1a1a;color:#ef4444;}.stage-P{background:#1a2d1a;color:#10b981;}
+.active-match{border-color:#38bdf8!important;background:#38bdf810!important;color:#38bdf8!important;}
+
+/* Body area — JS sets exact pixel height */
+#body-area{display:flex;gap:6px;padding:0 8px 8px;overflow:hidden;}
+
+/* SVG card fills available width */
+#svg-card{background:#080f1e;border:1px solid #1a2640;border-radius:9px;padding:8px;position:relative;flex:1;min-width:0;display:flex;flex-direction:column;}
+.compass{position:absolute;font-size:7px;color:#1e2d45;font-weight:700;pointer-events:none;}
+.c-n{top:8px;left:50%;transform:translateX(-50%);}
+.c-s{bottom:26px;left:50%;transform:translateX(-50%);}
+.c-w{left:4px;top:50%;transform:translateY(-50%);}
+.c-e{right:4px;top:50%;transform:translateY(-50%);}
+#stadium-svg{width:100%;flex:1;display:block;min-height:0;}
+.legend{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding-top:3px;flex-shrink:0;}
+.leg-item{display:flex;align-items:center;gap:3px;font-size:7px;color:#475569;}
+.leg-dot{width:6px;height:6px;border-radius:50%;}
+.leg-ring{width:8px;height:8px;border-radius:50%;border:1.5px dashed #38bdf8;}
+
+/* Right panel — fixed 155px wide, scrolls if content overflows */
+#right-panel{width:155px;flex-shrink:0;display:flex;flex-direction:column;gap:5px;overflow-y:auto;overflow-x:hidden;}
+#right-panel::-webkit-scrollbar{width:3px;}
+#right-panel::-webkit-scrollbar-track{background:#0a1420;}
+#right-panel::-webkit-scrollbar-thumb{background:#1e2d45;border-radius:2px;}
+
+.rcard{background:#0a1420;border:1px solid #1a2640;border-radius:6px;padding:7px 9px;flex-shrink:0;transition:border-color .3s;}
+.rcard.alert{border-color:#ef444330;box-shadow:inset 0 0 8px #ef444406;}
+.rc-lbl{font-size:7px;color:#334155;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px;}
+.rc-val{font-size:15px;font-weight:700;font-family:'Georgia',serif;color:#f1f5f9;line-height:1.1;}
+.rc-val.danger{color:#ef4444;}
+.bdg{display:flex;align-items:center;gap:3px;margin-top:2px;}
+.bdot{width:5px;height:5px;border-radius:50%;}
+.btxt{font-size:7px;font-weight:700;letter-spacing:.07em;}
+
+/* scrubber */
+.sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;}
+.sl{font-size:7px;color:#334155;letter-spacing:.08em;text-transform:uppercase;}
+.sv{font-size:12px;font-weight:700;color:#f1f5f9;font-family:'Georgia',serif;}
+.sv.ko{color:#ef4444;}
+input[type=range]{width:100%;accent-color:#38bdf8;cursor:pointer;height:10px;}
+.tks{display:flex;justify-content:space-between;font-size:6px;color:#1e2d45;margin-top:1px;}
+
+/* scenario bars */
+.scr{margin-bottom:4px;}
+.sch{display:flex;justify-content:space-between;font-size:7px;color:#334155;margin-bottom:2px;}
+.sch.act{font-weight:700;}
+.bbg{height:3px;background:#1a2640;border-radius:2px;}
+.bfl{height:100%;border-radius:2px;transition:width .5s ease;}
+
+/* match info */
+.mst{font-size:11px;font-weight:700;color:#f1f5f9;font-family:'Georgia',serif;line-height:1.3;}
+.msm{display:flex;gap:4px;margin-top:3px;align-items:center;flex-wrap:wrap;}
+.mss{font-size:6px;padding:1px 4px;border-radius:2px;font-weight:900;}
+.msa{font-size:7px;color:#475569;}
+.msg{font-size:7px;color:#334155;}
+
+/* tooltip */
+#tooltip{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#080f1e;border-radius:8px;padding:7px 12px;z-index:9999;display:none;gap:10px;align-items:center;box-shadow:0 0 20px rgba(0,0,0,.9);border:1px solid #1a2640;white-space:nowrap;pointer-events:none;}
+.ttg{font-size:15px;font-weight:700;font-family:'Georgia',serif;}
+.tts{font-size:6px;color:#475569;margin-top:1px;}
+.ttd{width:1px;height:24px;background:#1a2640;}
+.ttsl{font-size:6px;color:#334155;}
+.ttsv{font-size:10px;font-weight:600;color:#e2e8f0;margin-top:1px;}
+
+/* KPI aliases for JS compatibility */
+.kpi-card{background:#0a1420;border:1px solid #1a2640;border-radius:6px;padding:7px 9px;flex-shrink:0;transition:border-color .3s;}
+.kpi-card.alert{border-color:#ef444330;box-shadow:inset 0 0 8px #ef444406;}
+.kpi-value{font-size:15px;font-weight:700;font-family:'Georgia',serif;color:#f1f5f9;line-height:1.1;}
+.kpi-value.danger{color:#ef4444;}
+.risk-badge{display:flex;align-items:center;gap:3px;margin-top:2px;}
+.risk-dot{width:5px;height:5px;border-radius:50%;}
+.risk-text{font-size:7px;font-weight:700;letter-spacing:.07em;}
+.sc-row-head{display:flex;justify-content:space-between;font-size:7px;color:#334155;margin-bottom:2px;}
+.sc-row-head.active{font-weight:700;}
+.scrub-value{font-size:12px;font-weight:700;color:#f1f5f9;font-family:'Georgia',serif;}
+.scrub-value.kickoff{color:#ef4444;}
+.sel-label{font-size:7px;color:#334155;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;}
+</style>
+</head>
+<body>
+
+<!-- Controls: always rendered, JS measures height after -->
+<div id="controls">
+  <div><div class="eyebrow">FIFA World Cup 2026 · Mexico <span class="live">LIVE OPS</span></div>
+  <h1 id="main-title">ESTADIO AZTECA — Gate Congestion Map</h1></div>
+  <div class="ctrl-row">
+    <span class="lbl">Stadium</span>
+    <button class="btn s-azteca active-stad" onclick="setStadium('azteca')">Azteca · CDMX</button>
+    <button class="btn s-akron"             onclick="setStadium('akron')">Akron · GDL</button>
+    <button class="btn s-bbva"              onclick="setStadium('bbva')">BBVA · MTY</button>
+  </div>
+  <div class="ctrl-row" id="match-row"></div>
+  <div class="ctrl-row">
+    <span class="lbl">Scenario</span>
+    <button id="btn-Baseline"     class="btn active-base" onclick="setScenario('Baseline')">Baseline</button>
+    <button id="btn-Balanced"     class="btn"             onclick="setScenario('Balanced')">Balanced</button>
+    <button id="btn-HighSecurity" class="btn"             onclick="setScenario('HighSecurity')">High Sec</button>
+    <span class="lbl" style="margin-left:4px">Side</span>
+    <button id="side-ALL" class="btn active-side" onclick="setSide('ALL')">ALL</button>
+    <button id="side-N"   class="btn"             onclick="setSide('N')">N</button>
+    <button id="side-E"   class="btn"             onclick="setSide('E')">E</button>
+    <button id="side-S"   class="btn"             onclick="setSide('S')">S</button>
+    <button id="side-W"   class="btn"             onclick="setSide('W')">W</button>
+    <button id="play-btn" class="btn play-btn"    onclick="togglePlay()">▶ PLAY</button>
+  </div>
+</div>
+
+<!-- Body: SVG + Right panel, height set by JS -->
+<div id="body-area">
+  <div id="svg-card">
+    <span class="compass c-n">N</span><span class="compass c-s">S</span>
+    <span class="compass c-w">W</span><span class="compass c-e">E</span>
+    <svg id="stadium-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#1d6fa4"></div>Low</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#f59e0b"></div>Med</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#f97316"></div>High</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#ef4444"></div>Critical</div>
+      <div class="leg-item"><div class="leg-ring"></div>ADA/PCD</div>
+    </div>
+  </div>
+  <div id="right-panel">
+    <div class="rcard" id="match-strip">
+      <div class="rc-lbl">Match</div>
+      <div class="mst" id="ms-teams">—</div>
+      <div class="msm"><span class="mss" id="ms-stage">—</span><span class="msa" id="ms-att">—</span><span class="msg" id="ms-gates">—</span></div>
+    </div>
+    <div class="rcard">
+      <div class="sh"><span class="sl">Time to Kickoff</span><span class="scrub-value" id="time-display">−60 min</span></div>
+      <input type="range" min="0" max="8" value="4" id="time-slider" oninput="onSlider(this.value)"/>
+      <div class="tks"><span>−120</span><span>−60</span><span>0</span></div>
+    </div>
+    <div class="kpi-card" id="kpi-wait">
+      <div class="rc-lbl">Avg Wait · General</div>
+      <div class="kpi-value" id="kpi-wait-val">— min</div>
+      <div class="risk-badge"><div class="risk-dot" id="kpi-wait-dot"></div><span class="risk-text" id="kpi-wait-txt"></span></div>
+    </div>
+    <div class="kpi-card" id="kpi-density">
+      <div class="rc-lbl">Avg Crowd Density</div>
+      <div class="kpi-value" id="kpi-density-val">— p/m²</div>
+      <div class="risk-badge"><div class="risk-dot" id="kpi-density-dot"></div><span class="risk-text" id="kpi-density-txt"></span></div>
+    </div>
+    <div class="kpi-card" id="kpi-gates">
+      <div class="rc-lbl">Gates · Critical Risk</div>
+      <div class="kpi-value" id="kpi-gates-val">—</div>
+      <div class="risk-badge"><div class="risk-dot" id="kpi-gates-dot"></div><span class="risk-text" id="kpi-gates-txt"></span></div>
+    </div>
+    <div class="kpi-card" id="kpi-risk">
+      <div class="rc-lbl">Security Risk Score</div>
+      <div class="kpi-value" id="kpi-risk-val">— / 10</div>
+      <div class="risk-badge"><div class="risk-dot" id="kpi-risk-dot"></div><span class="risk-text" id="kpi-risk-txt"></span></div>
+    </div>
+    <div class="rcard">
+      <div class="rc-lbl" style="margin-bottom:5px">Scenario · Avg Wait</div>
+      <div class="scr"><div class="sc-row-head" id="sc-head-Baseline"><span>Baseline</span><span id="sc-val-Baseline">—</span></div><div class="bbg"><div class="bfl" id="sc-bar-Baseline" style="background:#ef4444;width:0%"></div></div></div>
+      <div class="scr"><div class="sc-row-head" id="sc-head-Balanced"><span>Balanced</span><span id="sc-val-Balanced">—</span></div><div class="bbg"><div class="bfl" id="sc-bar-Balanced" style="background:#10b981;width:0%"></div></div></div>
+      <div class="scr"><div class="sc-row-head" id="sc-head-HighSecurity"><span>High Sec</span><span id="sc-val-HighSecurity">—</span></div><div class="bbg"><div class="bfl" id="sc-bar-HighSecurity" style="background:#f59e0b;width:0%"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip">
+  <div><div class="ttg" id="tt-id">P01</div><div class="tts" id="tt-sub">—</div></div>
+  <div class="ttd"></div>
+  <div><div class="ttsl">Density</div><div class="ttsv" id="tt-density">—</div></div>
+  <div><div class="ttsl">Wait</div><div class="ttsv" id="tt-wait">—</div></div>
+  <div><div class="ttsl">% Delayed</div><div class="ttsv" id="tt-delayed">—</div></div>
+  <div><div class="ttsl">Status</div><div class="ttsv" id="tt-status">—</div></div>
+</div>
+
+<script>
+// ── THE KEY FIX: measure window, subtract controls height, set body-area explicitly ──
+function fitLayout() {
+  const winH = window.innerHeight || document.documentElement.clientHeight || 600;
+  const winW = window.innerWidth  || document.documentElement.clientWidth  || 800;
+  const ctrlH = document.getElementById('controls').offsetHeight || 90;
+  const pad = 8;
+  const bodyH = Math.max(winH - ctrlH - pad, 200);
+  const ba = document.getElementById('body-area');
+  ba.style.height = bodyH + 'px';
+  // Also set SVG explicit height so it never collapses
+  const svgCard = document.getElementById('svg-card');
+  const legendH = svgCard.querySelector('.legend')?.offsetHeight || 20;
+  const svgH = Math.max(bodyH - legendH - 20, 150);
+  document.getElementById('stadium-svg').style.height = svgH + 'px';
+}
+window.addEventListener('resize', fitLayout);
+// Also poll for iframe resize (Power BI resizes iframes without firing window.resize)
+setInterval(fitLayout, 500);
+
+function buildGates(n, label) {
+const g = [];
+for (let i = 0; i < n; i++) {
+const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+const x = +(50 + 42 * Math.cos(angle)).toFixed(1);
+const y = +(50 + 38 * Math.sin(angle)).toFixed(1);
+const deg = ((angle * 180 / Math.PI) + 360) % 360;
+const side = deg < 45 || deg >= 315 ? 'N' : deg < 135 ? 'E' : deg < 225 ? 'S' : 'W';
+const acc = i % 2 === 0 ? 1 : 0;
+const seed1 = Math.sin(i * 2.3 + 1.1);
+const seed2 = Math.sin(i * 1.7 + 0.5);
+const cardinal = (i === 0 || i === Math.floor(n/4) || i === Math.floor(n/2) || i === Math.floor(3*n/4));
+const loadBoost = cardinal ? 1.8 : 1.0;
+const area = acc ? 180 + Math.floor(seed1 * 120) : 80 + Math.floor(seed2 * 80);
+const d = +(Math.min(0.3 + 3.8 * (0.5 + 0.5 * seed1) * loadBoost, 4.4)).toFixed(2);
+const w = +(Math.min(3 + 58 * (0.5 + 0.5 * seed2) * loadBoost, 63)).toFixed(1);
+g.push({id: label + String(i+1).padStart(2,'0'), x, y, side, acc, d, w, area, cardinal});
+}
+return g;
+}
+const STADIUMS = {
+azteca: {
+name: 'ESTADIO AZTECA',
+city: 'Mexico City',
+cap: 83000,
+capFmt: '83,000',
+color: '#ef4444',
+gates: [
+{id:"P01",x:50.0,y:12.0,side:"N",acc:1,d:3.66,w:53.03,area:240,cardinal:true},
+{id:"P02",x:58.7,y:12.8,side:"N",acc:0,d:3.54,w:47.30,area:110,cardinal:false},
+{id:"P03",x:67.1,y:15.3,side:"N",acc:1,d:1.90,w:21.44,area:190,cardinal:false},
+{id:"P04",x:74.7,y:19.3,side:"N",acc:0,d:2.04,w:13.89,area:95, cardinal:false},
+{id:"P05",x:81.2,y:24.6,side:"E",acc:1,d:2.63,w:33.89,area:200,cardinal:false},
+{id:"P06",x:86.4,y:31.0,side:"E",acc:0,d:1.10,w:4.80, area:100,cardinal:false},
+{id:"P07",x:89.9,y:38.3,side:"E",acc:0,d:3.89,w:45.70,area:90, cardinal:false},
+{id:"P08",x:91.8,y:46.0,side:"E",acc:1,d:3.28,w:49.98,area:220,cardinal:false},
+{id:"P09",x:91.8,y:54.0,side:"E",acc:0,d:4.17,w:56.96,area:85, cardinal:true},
+{id:"P10",x:89.9,y:61.7,side:"E",acc:1,d:3.01,w:44.47,area:195,cardinal:false},
+{id:"P11",x:86.4,y:69.0,side:"E",acc:0,d:1.92,w:8.23, area:105,cardinal:false},
+{id:"P12",x:81.2,y:75.4,side:"E",acc:0,d:0.02,w:0.00, area:80, cardinal:false},
+{id:"P13",x:74.7,y:80.7,side:"S",acc:1,d:3.10,w:46.26,area:210,cardinal:false},
+{id:"P14",x:67.1,y:84.7,side:"S",acc:0,d:3.60,w:41.66,area:120,cardinal:false},
+{id:"P15",x:58.7,y:87.2,side:"S",acc:1,d:3.12,w:42.24,area:185,cardinal:false},
+{id:"P16",x:50.0,y:88.0,side:"S",acc:0,d:4.16,w:54.49,area:90, cardinal:true},
+{id:"P17",x:41.3,y:87.2,side:"S",acc:0,d:3.35,w:38.70,area:115,cardinal:false},
+{id:"P18",x:32.9,y:84.7,side:"S",acc:1,d:1.77,w:18.12,area:200,cardinal:false},
+{id:"P19",x:25.3,y:80.7,side:"S",acc:0,d:0.17,w:0.85, area:85, cardinal:false},
+{id:"P20",x:18.8,y:75.4,side:"W",acc:1,d:1.93,w:16.36,area:215,cardinal:false},
+{id:"P21",x:13.6,y:69.0,side:"W",acc:0,d:2.25,w:17.80,area:100,cardinal:false},
+{id:"P22",x:10.1,y:61.7,side:"W",acc:1,d:3.13,w:42.95,area:195,cardinal:false},
+{id:"P23",x:8.2, y:54.0,side:"W",acc:0,d:4.20,w:56.47,area:88, cardinal:true},
+{id:"P24",x:8.2, y:46.0,side:"W",acc:1,d:3.44,w:50.46,area:230,cardinal:false},
+{id:"P25",x:10.1,y:38.3,side:"W",acc:0,d:2.86,w:30.91,area:95, cardinal:false},
+{id:"P26",x:13.6,y:31.0,side:"W",acc:1,d:0.67,w:3.52, area:180,cardinal:false},
+{id:"P27",x:18.8,y:24.6,side:"W",acc:0,d:3.61,w:41.91,area:110,cardinal:false},
+{id:"P28",x:25.3,y:19.3,side:"N",acc:1,d:3.04,w:43.13,area:205,cardinal:false},
+{id:"P29",x:32.9,y:15.3,side:"N",acc:1,d:2.56,w:35.42,area:185,cardinal:false},
+{id:"P30",x:41.3,y:12.8,side:"N",acc:1,d:3.29,w:43.88,area:220,cardinal:false},
+]
+},
+akron: {
+name: 'ESTADIO AKRON',
+city: 'Guadalajara',
+cap: 48000,
+capFmt: '48,000',
+color: '#10b981',
+gates: buildGates(20, 'A')
+},
+bbva: {
+name: 'ESTADIO BBVA',
+city: 'Monterrey',
+cap: 53500,
+capFmt: '53,500',
+color: '#f59e0b',
+gates: buildGates(22, 'B')
+}
+};
+const MATCHES = {
+azteca: [
+{id:'MX-01', teams:'Mexico vs UEFA PD',    type:'G', att:0.98, label:'MEX vs UEFA-D'},
+{id:'MX-02', teams:'USA vs TBD',           type:'G', att:0.92, label:'USA vs TBD'},
+{id:'MX-03', teams:'ARG vs TBD',           type:'G', att:0.97, label:'ARG vs TBD'},
+{id:'MX-04', teams:'Mexico vs TBD',        type:'G', att:0.99, label:'MEX vs TBD'},
+{id:'MX-05', teams:'Round of 32',          type:'K', att:1.00, label:'R32 Match'},
+],
+akron: [
+{id:'GD-01', teams:'MEX vs South Korea',   type:'G', att:0.95, label:'MEX vs KOR'},
+{id:'GD-02', teams:'URU vs Spain',         type:'G', att:0.90, label:'URU vs ESP'},
+{id:'GD-03', teams:'KOR vs UEFA-D Winner', type:'G', att:0.82, label:'KOR vs UEFA-D'},
+{id:'GD-04', teams:'COL vs TBD',           type:'P', att:0.88, label:'COL vs TBD'},
+],
+bbva: [
+{id:'MT-01', teams:'TUN vs TBD',           type:'G', att:0.80, label:'TUN vs TBD'},
+{id:'MT-02', teams:'TUN vs TBD',           type:'G', att:0.83, label:'TUN vs TBD2'},
+{id:'MT-03', teams:'Group Match',          type:'G', att:0.85, label:'GRP Match'},
+{id:'MT-04', teams:'Round of 32',          type:'K', att:1.00, label:'R32 Match'},
+]
+};
+const SCENARIOS = {
+Baseline:     {mult:1.00, risk:6.5, ppm:20, screenMult:1.00, famMult:1.10, label:'Walk-through + manual bag check'},
+Balanced:     {mult:0.62, risk:4.0, ppm:40, screenMult:0.68, famMult:0.92, label:'AI frictionless (Evolv Express)'},
+HighSecurity: {mult:1.35, risk:2.0, ppm:7,  screenMult:1.55, famMult:1.25, label:'Full manual: body scan + pat-down'},
+};
+const TIMES = [-120,-105,-90,-75,-60,-45,-30,-15,0];
+function arrivalFactor(t) {
+const g1 = 0.18 * Math.exp(-0.5 * Math.pow((t+90)/22, 2));
+const g2 = 1.00 * Math.exp(-0.5 * Math.pow((t+28)/22, 2));
+const g3 = 0.09 * Math.exp(-0.5 * Math.pow((t+8) /12, 2));
+return g1 + g2 + g3;
+}
+function densityColor(d) {
+const r = Math.min(d/4.5, 1);
+if(r < 0.20) return {fill:'#1e3a5f', glow:'rgba(30,58,95,.5)'};
+if(r < 0.40) return {fill:'#1d6fa4', glow:'rgba(29,111,164,.55)'};
+if(r < 0.65) return {fill:'#f59e0b', glow:'rgba(245,158,11,.6)'};
+if(r < 0.85) return {fill:'#f97316', glow:'rgba(249,115,22,.7)'};
+return              {fill:'#ef4444', glow:'rgba(239,68,68,.8)'};
+}
+function pctDelayed(avgWait, sc) {
+return Math.max(0, (avgWait - 8) / 22 * 100) * sc.screenMult;
+}
+function svgEl(tag, attrs={}) {
+const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+Object.entries(attrs).forEach(([k,v]) => el.setAttribute(k,v));
+return el;
+}
+let currentStadium = 'azteca';
+let currentMatch   = MATCHES.azteca[0];
+let scenario       = 'Baseline';
+let timeIdx        = 4;
+let filterSide     = 'ALL';
+let playTimer      = null;
+function buildStatic() {
+const svg = document.getElementById('stadium-svg');
+svg.innerHTML = '';
+const st = STADIUMS[currentStadium];
+const defs = svgEl('defs');
+const pg = svgEl('radialGradient',{id:'pitchG',cx:'50%',cy:'50%',r:'50%'});
+let s = svgEl('stop',{offset:'0%'}); s.style.stopColor='#0f2d1a'; pg.appendChild(s);
+s = svgEl('stop',{offset:'100%'}); s.style.stopColor='#07160c'; pg.appendChild(s);
+defs.appendChild(pg);
+const filt = svgEl('filter',{id:'stadGlow',x:'-20%',y:'-20%',width:'140%',height:'140%'});
+const fe = svgEl('feGaussianBlur',{stdDeviation:'0.8',result:'blur'});
+filt.appendChild(fe);
+const feMerge = svgEl('feMerge');
+const r1 = svgEl('feMergeNode',{in:'blur'});
+const r2 = svgEl('feMergeNode',{in:'SourceGraphic'});
+feMerge.appendChild(r1); feMerge.appendChild(r2);
+filt.appendChild(feMerge);
+defs.appendChild(filt);
+svg.appendChild(defs);
+svg.appendChild(svgEl('rect',{x:0,y:0,width:100,height:100,fill:'#060d1a'}));
+svg.appendChild(svgEl('ellipse',{cx:50,cy:50,rx:48,ry:44,fill:'none',stroke:'#1a2640','stroke-width':.4}));
+svg.appendChild(svgEl('ellipse',{cx:50,cy:50,rx:44,ry:40,fill:'none',stroke:'#1a2640','stroke-width':.15,'stroke-dasharray':'1,1.5'}));
+svg.appendChild(svgEl('ellipse',{cx:50,cy:50,rx:32,ry:28,fill:'url(#pitchG)'}));
+svg.appendChild(svgEl('ellipse',{cx:50,cy:50,rx:32,ry:28,fill:'none',stroke:'#0e2a14','stroke-width':.5}));
+svg.appendChild(svgEl('ellipse',{cx:50,cy:50,rx:10,ry:8, fill:'none',stroke:'#0e2a14','stroke-width':.3}));
+svg.appendChild(svgEl('line',{x1:50,y1:22,x2:50,y2:78,stroke:'#0e2a14','stroke-width':.3}));
+svg.appendChild(svgEl('circle',{cx:50,cy:50,r:.6,fill:'#0e2a14'}));
+svg.appendChild(svgEl('rect',{x:32,y:38,width:8,height:24,fill:'none',stroke:'#0e2a14','stroke-width':.3}));
+svg.appendChild(svgEl('rect',{x:60,y:38,width:8,height:24,fill:'none',stroke:'#0e2a14','stroke-width':.3}));
+const abbr = {azteca:'AZTECA',akron:'AKRON',bbva:'BBVA'}[currentStadium];
+const t1 = svgEl('text',{x:50,y:48,'text-anchor':'middle','font-size':3.2,fill:'#1a2640','font-weight':700,'font-family':'Georgia,serif'});
+t1.textContent = abbr;
+svg.appendChild(t1);
+const t2 = svgEl('text',{x:50,y:52.5,'text-anchor':'middle','font-size':1.8,fill:'#1a2640'});
+t2.textContent = STADIUMS[currentStadium].capFmt + ' cap';
+svg.appendChild(t2);
+svg.appendChild(svgEl('g',{id:'glow-layer'}));
+svg.appendChild(svgEl('g',{id:'gate-layer'}));
+}
+function render() {
+const t    = TIMES[timeIdx];
+const sc   = SCENARIOS[scenario];
+const GATES = STADIUMS[currentStadium].gates;
+const af   = arrivalFactor(t);
+const attMult = currentMatch ? currentMatch.att : 0.90;
+const typeMult = currentMatch && currentMatch.type === 'K' ? 1.10 : 1.00;
+const glowLayer = document.getElementById('glow-layer');
+const gateLayer = document.getElementById('gate-layer');
+glowLayer.innerHTML = ''; gateLayer.innerHTML = '';
+let totalDensity=0, totalWait=0, critical=0;
+GATES.forEach(g => {
+const cd = Math.min(g.d * af * 1.8 * sc.mult * attMult * typeMult, 4.5);
+const cw = Math.min(g.w * sc.mult * Math.max(.08, af) * attMult * typeMult, 65);
+const density_pm2 = Math.min(cd, 4.5);
+totalDensity += density_pm2;
+totalWait    += cw;
+if(density_pm2 >= 3.5) critical++;
+g._cd = density_pm2; g._cw = cw;
+const {fill, glow} = densityColor(density_pm2);
+const r = 1.3 + (density_pm2/4.5) * 2.9;
+const dimmed = filterSide !== 'ALL' && g.side !== filterSide;
+const op = dimmed ? 0.08 : 1;
+if(density_pm2 > 2.0 && !dimmed) {
+const h = svgEl('ellipse',{cx:g.x,cy:g.y,rx:5.5,ry:5.5,fill:glow,opacity:Math.min(density_pm2/5,.85)});
+glowLayer.appendChild(h);
+}
+if(g.acc && !dimmed) {
+const ring = svgEl('circle',{cx:g.x,cy:g.y,r:r+1.3,fill:'none',stroke:'#38bdf8','stroke-width':.4,'stroke-dasharray':'1.1,.7',opacity:.7});
+gateLayer.appendChild(ring);
+}
+if(g.cardinal && !dimmed) {
+const marker = svgEl('circle',{cx:g.x,cy:g.y,r:r+2.2,fill:'none',stroke:'#ffffff','stroke-width':.2,opacity:.15});
+gateLayer.appendChild(marker);
+}
+const circle = svgEl('circle',{cx:g.x,cy:g.y,r,fill,opacity:op});
+circle.style.transition = 'all .35s ease';
+circle.style.cursor = 'pointer';
+circle.addEventListener('mouseenter', () => showTooltip(g, fill));
+circle.addEventListener('mouseleave', hideTooltip);
+gateLayer.appendChild(circle);
+if(!dimmed) {
+const lbl = svgEl('text',{x:g.x,y:g.y+.5,'text-anchor':'middle','font-size':1.3,
+fill:density_pm2>2.5?'#fff':'#64748b','font-weight':600,'pointer-events':'none'});
+lbl.textContent = g.id;
+gateLayer.appendChild(lbl);
+}
+});
+const avgD = (totalDensity/GATES.length).toFixed(2);
+const avgW = (totalWait/GATES.length).toFixed(0);
+updateKPIs(+avgW, +avgD, critical, sc);
+updateScenarioBars(+avgW, sc);
+const td = document.getElementById('time-display');
+td.textContent = t===0 ? '⚡ KICKOFF' : `${t} min`;
+td.className = 'scrub-value' + (t===0?' kickoff':'');
+}
+function setKpi(id, value, isAlert) {
+document.getElementById(`kpi-${id}-val`).textContent = value;
+document.getElementById(`kpi-${id}-val`).className = 'kpi-value'+(isAlert?' danger':'');
+document.getElementById(`kpi-${id}`).className = 'kpi-card'+(isAlert?' alert':'');
+const dot = document.getElementById(`kpi-${id}-dot`);
+const txt = document.getElementById(`kpi-${id}-txt`);
+if(isAlert) { dot.style.background='#ef4444'; dot.style.boxShadow='0 0 4px #ef4444'; txt.style.color='#ef4444'; txt.textContent='HIGH RISK'; }
+else        { dot.style.background='#10b981'; dot.style.boxShadow='0 0 4px #10b981'; txt.style.color='#10b981'; txt.textContent='NORMAL'; }
+}
+function updateKPIs(avgW, avgD, critical, sc) {
+const GATES = STADIUMS[currentStadium].gates;
+const riskAdj = sc.risk + (avgD * 0.6) + (Math.random() * 0.35 - 0.175);
+setKpi('wait',    `${avgW} min`,   avgW > 20);
+setKpi('density', `${avgD} p/m²`,  avgD > 3.0);
+setKpi('gates',   `${critical} / ${GATES.length}`, critical > Math.floor(GATES.length/3));
+setKpi('risk',    `${Math.min(riskAdj,10).toFixed(1)} / 10`, riskAdj > 5);
+}
+function updateScenarioBars(currentWait, currentSc) {
+Object.entries(SCENARIOS).forEach(([key,val]) => {
+const w = Math.round(currentWait * (val.mult / currentSc.mult));
+const pct = Math.min((w/65)*100, 100);
+document.getElementById(`sc-val-${key}`).textContent = `${w} min`;
+document.getElementById(`sc-bar-${key}`).style.width = pct+'%';
+const head = document.getElementById(`sc-head-${key}`);
+head.className = 'sc-row-head'+(key===scenario?' active':'');
+head.style.color = key===scenario
+? {Baseline:'#ef4444',Balanced:'#10b981',HighSecurity:'#f59e0b'}[key]
+: '#334155';
+});
+}
+function showTooltip(g, fill) {
+const t = document.getElementById('tooltip');
+t.style.display = 'flex';
+t.style.borderColor = fill;
+t.style.boxShadow = `0 0 20px ${densityColor(g._cd).glow}`;
+document.getElementById('tt-id').textContent = g.id;
+document.getElementById('tt-id').style.color = fill;
+document.getElementById('tt-sub').textContent = `Side ${g.side} · ${g.acc?'♿ ADA/PCD':'Standard'} · ${g.area}m²`;
+document.getElementById('tt-density').textContent = `${g._cd.toFixed(2)} p/m²`;
+document.getElementById('tt-wait').textContent = `${g._cw.toFixed(0)} min`;
+const pd = pctDelayed(g._cw, SCENARIOS[scenario]);
+document.getElementById('tt-delayed').textContent = `${pd.toFixed(0)}%`;
+const st = g._cd > 3.5 ? '⚠ CRITICAL' : g._cd > 2.0 ? '⚡ ACTIVE' : '✓ CLEAR';
+const sc = g._cd > 3.5 ? '#ef4444' : g._cd > 2.0 ? '#f59e0b' : '#10b981';
+const sv = document.getElementById('tt-status');
+sv.textContent = st; sv.style.color = sc;
+}
+function hideTooltip() { document.getElementById('tooltip').style.display = 'none'; }
+function buildMatchRow() {
+const row = document.getElementById('match-row');
+row.innerHTML = '<span class="sel-label">Match</span>';
+const matches = MATCHES[currentStadium];
+matches.forEach((m, i) => {
+const btn = document.createElement('button');
+btn.className = 'match-badge' + (i===0?' active-match':'');
+const stageLabel = {G:'GRP',K:'R32',P:'PLAY'}[m.type];
+const stageClass = {G:'stage-G',K:'stage-K',P:'stage-P'}[m.type];
+const attNum = Math.round(STADIUMS[currentStadium].cap * m.att).toLocaleString();
+btn.innerHTML = `<span class="stage ${stageClass}">${stageLabel}</span><span class="teams">${m.label}</span>`;
+btn.title = `${m.teams} — ${attNum} attendance`;
+btn.onclick = () => setMatch(m, btn);
+row.appendChild(btn);
+});
+setMatch(matches[0], null, true);
+}
+function setMatch(m, btn, silent=false) {
+currentMatch = m;
+document.querySelectorAll('.match-badge').forEach(b => b.classList.remove('active-match'));
+if(btn) btn.classList.add('active-match');
+else { const first = document.querySelector('.match-badge'); if(first) first.classList.add('active-match'); }
+const cap = STADIUMS[currentStadium].cap;
+const attNum = Math.round(cap * m.att).toLocaleString();
+document.getElementById('ms-teams').textContent = m.teams;
+const stageEl = document.getElementById('ms-stage');
+const stageMap = {G:'GROUP STAGE', K:'KNOCKOUT', P:'PLAYOFF'};
+const stageClass = {G:'stage-G ms-stage', K:'stage-K ms-stage', P:'stage-P ms-stage'}[m.type];
+stageEl.textContent = stageMap[m.type];
+stageEl.className = stageClass;
+document.getElementById('ms-att').textContent = attNum + ' att.';
+document.getElementById('ms-gates').textContent = STADIUMS[currentStadium].gates.length + ' gates';
+if(!silent) render();
+}
+function setStadium(s) {
+currentStadium = s;
+document.querySelectorAll('.btn[onclick*="setStadium"]').forEach(b => {
+b.classList.remove('active-stad');
+if(b.getAttribute('onclick').includes(`'${s}'`)) b.classList.add('active-stad');
+});
+const st = STADIUMS[s];
+document.getElementById('main-title').textContent = `${st.name} — Gate Congestion Map`;
+buildStatic();
+buildMatchRow();
+render();
+}
+function setScenario(s) {
+scenario = s;
+['Baseline','Balanced','HighSecurity'].forEach(k => {
+const btn = document.getElementById(`btn-${k}`);
+btn.className = 'btn' + (k===s ? ` active-${k==='Baseline'?'base':k==='Balanced'?'bal':'high'}` : '');
+});
+render();
+}
+function setSide(s) {
+filterSide = s;
+['ALL','N','E','S','W'].forEach(k => {
+document.getElementById(`side-${k}`).className = 'btn'+(k===s?' active-side':'');
+});
+render();
+}
+function onSlider(v) { timeIdx = +v; stopPlay(); render(); }
+function togglePlay() {
+if(playTimer) { stopPlay(); return; }
+timeIdx = 0;
+document.getElementById('time-slider').value = 0;
+const btn = document.getElementById('play-btn');
+btn.textContent = '⏸ PAUSE'; btn.classList.add('active-play');
+playTimer = setInterval(() => {
+timeIdx++;
+document.getElementById('time-slider').value = timeIdx;
+render();
+if(timeIdx >= 8) stopPlay();
+}, 700);
+}
+function stopPlay() {
+if(playTimer) { clearInterval(playTimer); playTimer = null; }
+const btn = document.getElementById('play-btn');
+btn.textContent = '▶ PLAY'; btn.classList.remove('active-play');
+}
+buildStatic();
+buildMatchRow();
+render();
+// Run layout fit after everything loads
+setTimeout(fitLayout, 100);
+setTimeout(fitLayout, 500);
+setTimeout(fitLayout, 1500);
+</script>
+</body>
+</html>
